@@ -1,0 +1,161 @@
+ <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RadioBox — Online Music Player</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;}
+    body{max-width:900px;margin:32px auto;padding:20px;background:#f7f8fb;color:#111;border-radius:12px;box-shadow:0 6px 30px rgba(19,24,39,0.06)}
+    h1{font-size:1.6rem;margin:0 0 12px}
+    .player{display:grid;gap:12px}
+    .station{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;background:#fff;border:1px solid rgba(16,24,40,0.04)}
+    .meta{flex:1}
+    .title{font-weight:600}
+    .desc{font-size:0.9rem;color:#555}
+    button{padding:8px 12px;border-radius:8px;border:1px solid rgba(16,24,40,0.06);background:#fff;cursor:pointer}
+    button:active{transform:translateY(1px)}
+    .controls{display:flex;gap:8px}
+    #nowPlaying{margin-top:18px;padding:12px;border-radius:8px;background:linear-gradient(90deg,#fff,#fbfdff);border:1px dashed rgba(16,24,40,0.06)}
+    .small{font-size:0.85rem;color:#666}
+  </style>
+</head>
+<body>
+  <h1>RadioBox — Online Music Player</h1>
+  <p class="small">Click Play on any station. Only one station plays at a time. This example uses plain &lt;audio&gt; elements + JavaScript DOM control.</p>
+
+  <div class="player" id="playerList">
+    <!-- Station 1 -->
+    <div class="station" data-id="station1">
+      <div class="meta">
+        <div class="title">Station 1 — Chill Demo</div>
+        <div class="desc">Sample music (SoundHelix Song 1)</div>
+      </div>
+      <div class="controls">
+        <button onclick="playTrack('station1')">Play ▶</button>
+        <button onclick="pauseTrack('station1')">Pause ⏸</button>
+      </div>
+      <!-- audio element (kept without browser controls so we control it with JS) -->
+      <audio id="audio-station1" preload="metadata" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+    </div>
+
+    <!-- Station 2 -->
+    <div class="station" data-id="station2">
+      <div class="meta">
+        <div class="title">Station 2 — Upbeat Demo</div>
+        <div class="desc">Sample music (SoundHelix Song 2)</div>
+      </div>
+      <div class="controls">
+        <button onclick="playTrack('station2')">Play ▶</button>
+        <button onclick="pauseTrack('station2')">Pause ⏸</button>
+      </div>
+      <audio id="audio-station2" preload="metadata" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"></audio>
+    </div>
+
+    <!-- Station 3 -->
+    <div class="station" data-id="station3">
+      <div class="meta">
+        <div class="title">Station 3 — Soft Demo</div>
+        <div class="desc">Sample music (SoundHelix Song 3)</div>
+      </div>
+      <div class="controls">
+        <button onclick="playTrack('station3')">Play ▶</button>
+        <button onclick="pauseTrack('station3')">Pause ⏸</button>
+      </div>
+      <audio id="audio-station3" preload="metadata" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"></audio>
+    </div>
+  </div>
+
+  <div id="nowPlaying">
+    <strong>Now playing:</strong>
+    <div id="nowPlayingText">Nothing playing</div>
+    <div class="small" style="margin-top:8px">Tip: open your browser console (F12) to see debug logs.</div>
+  </div>
+
+  <script>
+    // Get all audio elements in the player
+    const audios = Array.from(document.querySelectorAll('audio'));
+
+    // Helper: pause all audio elements except an optional id
+    function pauseAll(exceptId = null){
+      audios.forEach(a => {
+        if(exceptId && a.id === `audio-${exceptId}`) return;
+        if(!a.paused){
+          a.pause();
+        }
+      });
+    }
+
+    // Play a station by id (e.g. 'station1')
+    function playTrack(stationId){
+      const audio = document.getElementById(`audio-${stationId}`);
+      if(!audio) return console.warn('Audio not found', stationId);
+
+      // Pause others first so only one plays at a time
+      pauseAll(stationId);
+
+      // Start the selected track
+      audio.play().then(()=>{
+        updateNowPlaying(stationId, true);
+      }).catch(err => {
+        console.error('Play failed (autoplay/permission?):', err);
+        // If autoplay blocked, show message but still set now playing text
+        updateNowPlaying(stationId, false, 'play blocked — click the page to allow audio');
+      });
+    }
+
+    // Pause a station by id
+    function pauseTrack(stationId){
+      const audio = document.getElementById(`audio-${stationId}`);
+      if(!audio) return;
+      audio.pause();
+      updateNowPlaying(null);
+    }
+
+    // Update the "Now playing" DOM region
+    function updateNowPlaying(stationId, isPlaying = false, message = ''){
+      const el = document.getElementById('nowPlayingText');
+      if(!stationId){
+        el.textContent = 'Nothing playing';
+        return;
+      }
+      const stationEl = document.querySelector(`.station[data-id="${stationId}"]`);
+      const title = stationEl?.querySelector('.title')?.textContent || stationId;
+      const desc = stationEl?.querySelector('.desc')?.textContent || '';
+      el.textContent = `${title} ${isPlaying ? '(playing)' : '(paused)'} ${message}`.trim();
+    }
+
+    // When any audio starts playing via other methods, keep UI in sync
+    audios.forEach(a => {
+      a.addEventListener('play', e => {
+        // extract station id (audio-station1 -> station1)
+        const stationId = e.target.id.replace('audio-','');
+        pauseAll(stationId); // ensure single play
+        updateNowPlaying(stationId, true);
+      });
+      a.addEventListener('pause', e => {
+        // if all paused, clear now playing
+        const anyPlaying = audios.some(a2 => !a2.paused);
+        if(!anyPlaying) updateNowPlaying(null);
+      });
+      a.addEventListener('ended', e => {
+        // when track ends, clear now playing or you could auto-advance
+        const anyPlaying = audios.some(a2 => !a2.paused);
+        if(!anyPlaying) updateNowPlaying(null);
+      });
+    });
+
+    // Optional: expose functions to console for debugging
+    window.playTrack = playTrack;
+    window.pauseTrack = pauseTrack;
+
+    // Small UX: resume/update now playing text if page reloads and audio is already playing
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const playing = audios.find(a=>!a.paused);
+      if(playing) updateNowPlaying(playing.id.replace('audio-',''), true);
+    });
+  </script>
+</body>
+</html>
+
+
